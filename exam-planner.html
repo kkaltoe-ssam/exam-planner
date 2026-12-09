@@ -300,6 +300,7 @@ details.fold>.fbody{padding:0 18px 18px;}
 .stbadge{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 6px;margin-left:6px;vertical-align:middle;line-height:1.6;}
 .stbadge.wt{background:color-mix(in srgb,var(--crit) 14%,transparent);color:var(--crit);}
 .stbadge.sp{background:color-mix(in srgb,var(--s3) 16%,transparent);color:var(--s3);}
+.stbadge.sep{background:#FCE9DA;color:#8a3b00;}
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--tipbg);color:var(--ontip);padding:10px 16px;border-radius:10px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:120;max-width:min(560px,92vw);line-height:1.55;}
 .toast.on{opacity:1;transform:translate(-50%,0);}
 
@@ -794,6 +795,7 @@ html[data-theme="dark"]{--kt-ring:#C9A43A;--kt-shadow:rgba(0,0,0,.45);}
   .podium{margin:10px auto 0;width:130px;text-align:center;background:var(--ink2);color:var(--page);border-radius:8px;padding:6px;font-size:12.5px;font-weight:700;letter-spacing:3px;}
   .seat.spseat{background:color-mix(in srgb,var(--s1) 9%,transparent);}
   .spmark{display:inline-block;margin-left:4px;font-size:8.5px;font-weight:700;color:#fff;background:var(--s1);border-radius:4px;padding:0 4px;vertical-align:middle;}
+  .spmark.sepmark{background:#8a3b00;}
   .btnseat{padding:3px 8px;font-size:12px;}
   .nlsearchbar{position:relative;display:flex;gap:8px;align-items:center;margin-bottom:12px;}
   #nlSearch{flex:1;max-width:420px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface2);color:var(--ink);font-size:14px;}
@@ -2980,13 +2982,15 @@ function isExam(name){ return !state.exam || state.exam.has(name); }
 // ---------- 학교 설정 ----------
 const CFG_KEY='examPlanner.schoolCfg.v2';
 const OMR_DEFAULT_ITEMS=[
-  '**재적 인원** = 시험 응시 대상 총 인원 **(특수학급 포함)**',
+  '**재적 인원** = 시험 응시 대상 총 인원 **(특수학급·분리고사실 포함)**',
   '**응시 인원** = 재적 인원 중 **실제로 시험 시간에 시험을 본** 인원',
   '**결시 인원** = 재적 인원 중 **실제로 시험을 보지 않은** 인원',
   '**결번**은 전원 응시하는 **공통과목**에서 결번이 있는 경우에만 기입',
   '**선택과목**은 **응시하는 인원의 번호**를 봉투에 반드시 기입',
-  '**응시 인원이 1명**이고 그 학생이 **특수학급**에서 시험을 보는 경우에도 봉투 작성'
+  '**응시 인원이 1명**이고 그 학생이 **특수학급·분리고사실**에서 시험을 보는 경우에도 봉투 작성'
 ];
+// 예전 기본 문구 그대로 저장된 줄은 새 기본 문구로 바꿈(선생님이 고친 줄은 그대로)
+const OMR_OLD_ITEMS={'**재적 인원** = 시험 응시 대상 총 인원 **(특수학급 포함)**':OMR_DEFAULT_ITEMS[0], '**응시 인원이 1명**이고 그 학생이 **특수학급**에서 시험을 보는 경우에도 봉투 작성':OMR_DEFAULT_ITEMS[5]};
 const GRADE_COLOR_DEFAULT={'1':'#F5C518','2':'#2A78D6','3':'#16A37F'};
 const GRADE_COLOR_V1={'1':'#F5C518','2':'#2A78D6','3':'#6B7280'}; // 예전 판(v1) 봉투색
 function emptyCommon(){ const o={}; GIDS.forEach(g=>{ o[g]={'1':{whole:[],byClass:[]},'2':{whole:[],byClass:[]}}; }); return o; }
@@ -2998,6 +3002,7 @@ function defaultCfg(){ return {
   semAll:{'1':false,'2':false,'3':false},
   common:emptyCommon(),
   specialRooms:[{name:'특수학급',grades:['1','2','3']}],
+  sepRoom:'분리고사실',
   assistMin:0,
   seatLeft:'출입구', seatRight:'창가',
   seatPriority:[], seatColors:{},
@@ -3033,13 +3038,14 @@ function normCfg(c){
   }));
   o.common=cm;
   o.specialRooms=(Array.isArray(c.specialRooms)&&c.specialRooms.length?c.specialRooms:defaultCfg().specialRooms).map(r=>({name:String(r.name||'').trim()||'특수학급',grades:(r.grades||[]).map(String).filter(g=>GIDS.includes(g))}));
+  o.sepRoom=String(c.sepRoom==null?'':c.sepRoom).trim()||'분리고사실';
   o.assistMin=Math.max(0,parseInt(c.assistMin)||0);
   o.seatLeft=String(c.seatLeft==null?d.seatLeft:c.seatLeft); o.seatRight=String(c.seatRight==null?d.seatRight:c.seatRight);
   o.seatPriority=(Array.isArray(c.seatPriority)?c.seatPriority:[]).map(s=>String(s).trim()).filter(Boolean);
   o.seatColors={}; if(c.seatColors&&typeof c.seatColors==='object'&&!Array.isArray(c.seatColors)) Object.keys(c.seatColors).forEach(k=>{ const v=String(c.seatColors[k]||''); if(k.trim()&&/^#[0-9a-f]{6}$/i.test(v)) o.seatColors[nsub(k)]=v; });
   o.omrShow=(c.omrShow!==false);
   o.omrTitle=String(c.omrTitle==null?d.omrTitle:c.omrTitle);
-  o.omrItems=(Array.isArray(c.omrItems)?c.omrItems:d.omrItems).map(String);
+  o.omrItems=(Array.isArray(c.omrItems)?c.omrItems:d.omrItems).map(String).map(x=>OMR_OLD_ITEMS[x.trim()]||x);
   o.omrCheck=String(c.omrCheck==null?d.omrCheck:c.omrCheck);
   o.plan=normPlan(c.plan);
   o.v=2; return o;
@@ -3073,6 +3079,12 @@ function commonCfgOf(g){
   return out;
 }
 function specialRoomOf(g){ const r=CFG.specialRooms.find(x=>x.grades.includes(String(g))); return r?r.name:'특수학급'; }
+// 자기 시험실이 아닌 곳에서 응시하는 학생: 특수학급(status '특수') · 분리고사(status '분리'). 둘 다 좌석표에는 자기 자리로 나오고 표시만 붙음
+function isOutSt(st){ return !!st&&(st.status==='특수'||st.status==='분리'); }
+function sepRoomName(){ return CFG.sepRoom||'분리고사실'; }
+function outRoomOf(g,st){ return st.status==='분리'?sepRoomName():specialRoomOf(g); }
+function outKind(st){ return !st?'':st.status==='분리'?'분리고사실':st.status==='특수'?'특수학급':''; }
+function outShort(st){ return st&&st.status==='분리'?'분리':'특수'; }
 function mdLite(s){ return esc(String(s||'')).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); }
 // 학년 색 (답안지 봉투색) — 밝은 색 위 글자는 어둡게, 흰 바탕 위 글자로 쓸 때 너무 밝으면 진하게
 function hexRgb(h){ h=String(h||'').replace('#',''); if(h.length===3)h=h.split('').map(x=>x+x).join(''); const n=parseInt(h,16); return isNaN(n)?[128,128,128]:[(n>>16)&255,(n>>8)&255,n&255]; }
@@ -3334,7 +3346,7 @@ function fmtGuideHtml(){
     <div class="fmt"><h4>④ 명렬표 (선택과목 없음)</h4><p>학년·반·번호·이름만. 중학교나 1학년처럼 모두 같은 과목을 보면 이것만으로 충분해요 — 시험 과목은 <b>학교 설정 › 공통과목</b>에 적어 두세요. 반마다 시트가 나뉜 파일도 합쳐요.</p>
       ${t(['학년','반','번호','성명','성별','비고'],[['1','1','1','김하늘','여',''],['1','1','2','이바다','남','특수']])}</div>
   </div>
-  <p class="note" style="margin:12px 0 0">머리글은 <b>이름(성명)</b>과 <b>반</b>(또는 <b>학번</b>)만 있으면 찾아요. 제목 줄이 위에 있어도 괜찮아요. <b>비고</b> 칸에 '위탁', '특수', '자퇴', '전출'이 적힌 학생은 올릴 때 알아서 표시하고 알려 드려요(명렬표에서 바꿀 수 있어요).</p>
+  <p class="note" style="margin:12px 0 0">머리글은 <b>이름(성명)</b>과 <b>반</b>(또는 <b>학번</b>)만 있으면 찾아요. 제목 줄이 위에 있어도 괜찮아요. <b>비고</b> 칸에 '위탁', '특수', '분리고사', '자퇴', '전출'이 적힌 학생은 올릴 때 알아서 표시하고 알려 드려요(명렬표에서 바꿀 수 있어요).</p>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" data-tpl="elective">선택군 편성표 양식 받기</button><button type="button" class="btn" data-tpl="roster">명렬표 양식 받기</button></div>`;
 }
 function renderUpload(app){
@@ -3403,10 +3415,10 @@ async function parseFileAny(f){
   return EXAMCORE.parseArrayBuffer(new Uint8Array(ab));
 }
 // 비고 칸의 위탁·특수·자퇴·전출 표시를 반영
-function applyRemarks(students){ const out={sp:0,wt:0,wd:[]};
+function applyRemarks(students){ const out={sp:0,sep:0,wt:0,wd:[]};
   for(let i=students.length-1;i>=0;i--){ const s=students[i]; const b=String(s.비고==null?'':s.비고);
     if(/(자퇴|전출|제적|퇴학)/.test(b)&&!/전입/.test(b)){ students.splice(i,1); out.wd.push(Object.assign({},s,{사유:/전출/.test(b)?'전출':'자퇴'})); continue; }
-    if(/위탁/.test(b)){ s.status='위탁'; out.wt++; } else if(/특수/.test(b)){ s.status='특수'; out.sp++; } }
+    if(/위탁/.test(b)){ s.status='위탁'; out.wt++; } else if(/특수/.test(b)){ s.status='특수'; out.sp++; } else if(/분리/.test(b)){ s.status='분리'; out.sep++; } }
   out.wd.reverse(); return out; }
 function placeGrade(g,pt,fileName){
   const parsed=pt.parsed; const rm=applyRemarks(parsed.students);
@@ -3450,7 +3462,7 @@ async function loadFiles(files,target){
           g=v; } }
       const rm=placeGrade(g,pt,f.name); done.push(g);
       (pt.parsed.notes||[]).forEach(n=>notes.push(`${gInfo(g).label}: ${esc(n)}`));
-      const bits=[rm.sp?`특수 ${rm.sp}명`:'',rm.wt?`위탁 ${rm.wt}명`:'',rm.wd.length?`자퇴·전출 ${rm.wd.length}명`:''].filter(Boolean);
+      const bits=[rm.sp?`특수 ${rm.sp}명`:'',rm.sep?`분리고사 ${rm.sep}명`:'',rm.wt?`위탁 ${rm.wt}명`:'',rm.wd.length?`자퇴·전출 ${rm.wd.length}명`:''].filter(Boolean);
       if(bits.length) notes.push(`${gInfo(g).label}: 비고를 보고 ${bits.join(', ')}을 표시했어요. (명렬표 › 위탁·특수·자퇴에서 바꿀 수 있어요)`);
     }
   }
@@ -3478,7 +3490,7 @@ function downloadTemplate(kind){
     fname='선택군_편성표_양식.xlsx';
   } else {
     const aoa=[
-      ['[양식] 명렬표 — 학생마다 한 줄. 비고에 위탁·특수·자퇴·전출을 적으면 올릴 때 표시돼요. 예시 줄은 지우고 쓰세요.'],
+      ['[양식] 명렬표 — 학생마다 한 줄. 비고에 위탁·특수·분리고사·자퇴·전출을 적으면 올릴 때 표시돼요. 예시 줄은 지우고 쓰세요.'],
       ['학년','반','번호','이름','성별','비고'],
       [1,1,1,'예시학생1','남',null],[1,1,2,'예시학생2','여',null],[1,2,1,'예시학생3','여',null]
     ];
@@ -3492,7 +3504,7 @@ function downloadTemplate(kind){
     ['3. 선택군 이름은 「1학기_선택2_택3」처럼 학기·선택군·택 수를 적으면 시험 시간표의 학기가 자동으로 나뉘어요. 학기를 안 적으면 1·2학기 모두에 들어가요.'],
     ['4. 과목 칸: 원반(자기 반 수업) · A~Z(이동 분반 이름) · O(선택, 분반 없음). 빈칸은 선택 안 함.'],
     ['5. 학년 전체가 보는 공통과목(국어·수학 등)은 이 파일에 넣지 말고 앱의 [학교 설정 › 공통·반별 지정 과목]에 적으세요.'],
-    ['6. 비고 칸: 위탁(시험 미응시) · 특수(특수학급 응시) · 자퇴/전출(결번) 을 적으면 올릴 때 알아서 표시해요.']];
+    ['6. 비고 칸: 위탁(시험 미응시) · 특수(특수학급 응시) · 분리고사(분리고사실 응시) · 자퇴/전출(결번) 을 적으면 올릴 때 알아서 표시해요.']];
   const ws2=X.utils.aoa_to_sheet(guide); ws2['!cols']=[{wch:110}];
   X.utils.book_append_sheet(wb,ws2,'작성 안내');
   const out=X.write(wb,{type:'array',bookType:'xlsx'});
@@ -3689,6 +3701,7 @@ function renderStuModal(){ if(!stuEdit)return; const {g,stu}=stuEdit; const P=st
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="stStatus" value="" ${!stu.status?'checked':''}> 일반</label>
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="stStatus" value="위탁" ${stu.status==='위탁'?'checked':''}> 위탁생 <span style="color:var(--muted)">(시험 미응시)</span></label>
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="stStatus" value="특수" ${stu.status==='특수'?'checked':''}> 특수학급 <span style="color:var(--muted)">(특수반 응시)</span></label>
+        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="radio" name="stStatus" value="분리" ${stu.status==='분리'?'checked':''}> 분리고사 <span style="color:var(--muted)">(${esc(sepRoomName())} 응시)</span></label>
       </div></div>
     ${body}
     <div style="display:flex;gap:8px;align-items:center;margin-top:14px">
@@ -3862,7 +3875,7 @@ function renderClassSearch(grs){
   let h='<table class="list"><thead><tr><th>학번</th><th class="nlname">이름</th><th>성별</th><th>선택과목</th><th></th></tr></thead><tbody>';
   matches.forEach(({g,s})=>{ const P=store[g].payload; const col=cssv(cvOf(g));
     const chips=(P.groups||[]).filter(gr=>!isWholeGroup(gr)).map(gr=>subjOfGroupP(P,s,gr).map(it=>`<span class="subchip">${esc(it.sub)}${it.div?divChip(it.div):''}</span>`).join('')).join('');
-    const stb=s.status==='위탁'?'<span class="stbadge wt">위탁</span>':s.status==='특수'?'<span class="stbadge sp">특수</span>':'';
+    const stb=s.status==='위탁'?'<span class="stbadge wt">위탁</span>':s.status==='특수'?'<span class="stbadge sp">특수</span>':s.status==='분리'?'<span class="stbadge sep">분리</span>':'';
     h+=`<tr><td><span class="nlsr-id" style="color:${col}">${stuId(g,s)}</span></td><td class="nlname"><b>${esc(dispName(s))}</b>${stb}</td><td>${s.성별||''}</td><td class="grp">${chips}</td><td><button class="btn nedit" data-g="${g}" data-rk="${s.반}-${s.번호}">✏ 편집</button></td></tr>`;
   });
   h+='</tbody></table>';
@@ -3873,15 +3886,15 @@ function renderClassSearch(grs){
 function nlQuickStatus(g,stu,val){ stu.status=val||''; recomputeGrade(g); markDirty(); renderNameList(document.getElementById('app')); }
 function renderSpecialMode(grs){
   const fg=filteredGrades(grs);
-  document.getElementById('nlDesc').innerHTML='시험 <b>미응시(위탁)</b> · <b>특수학급(특수반 응시)</b> · <b>자퇴·전출</b> 학생을 한 곳에서 봅니다. 위탁·특수는 <b>일반으로</b> 되돌리거나 편집할 수 있고, 자퇴·전출생은 <b>복원</b>할 수 있어요.';
-  document.getElementById('nlControls').innerHTML=`<button class="btn" id="nlSpecialCsv">위탁·특수·자퇴·전출 명단 CSV 저장</button>`;
-  const wt=[],sp=[],wd=[];
+  document.getElementById('nlDesc').innerHTML='시험 <b>미응시(위탁)</b> · <b>특수학급(특수반 응시)</b> · <b>분리고사(분리고사실 응시)</b> · <b>자퇴·전출</b> 학생을 한 곳에서 봅니다. 위탁·특수·분리고사는 <b>일반으로</b> 되돌리거나 편집할 수 있고, 자퇴·전출생은 <b>복원</b>할 수 있어요.';
+  document.getElementById('nlControls').innerHTML=`<button class="btn" id="nlSpecialCsv">위탁·특수·분리고사·자퇴·전출 명단 CSV 저장</button>`;
+  const wt=[],sp=[],sep=[],wd=[];
   fg.forEach(g=>{
-    store[g].students.forEach(s=>{ if(s.status==='위탁')wt.push({g,s}); else if(s.status==='특수')sp.push({g,s}); });
+    store[g].students.forEach(s=>{ if(s.status==='위탁')wt.push({g,s}); else if(s.status==='특수')sp.push({g,s}); else if(s.status==='분리')sep.push({g,s}); });
     (store[g].withdrawn||[]).forEach((w,i)=>wd.push({g,w,i}));
   });
   const srt=(a,b)=>{ const oa=a.s||a.w, ob=b.s||b.w; return (a.g-b.g)||EXAMCORE.clsCmp(oa.반,ob.반)||((+oa.번호)-(+ob.번호)); };
-  wt.sort(srt); sp.sort(srt); wd.sort(srt);
+  wt.sort(srt); sp.sort(srt); sep.sort(srt); wd.sort(srt);
   const stuRows=(arr,kind)=>arr.map(({g,s})=>{ const col=cssv(cvOf(g));
     return `<tr><td><span class="nlsr-id" style="color:${col}">${stuId(g,s)}</span></td><td class="nlname"><b>${esc(dispName(s))}</b></td><td>${s.성별||''}</td>
       <td style="text-align:right;white-space:nowrap">
@@ -3896,6 +3909,7 @@ function renderSpecialMode(grs){
   document.getElementById('nlArea').innerHTML=
     tbl('🟠 위탁생 (시험 미응시 · 좌석 제외)','crit',stuRows(wt),wt.length,'위탁생이 없습니다.')+
     tbl('🔵 특수학급 (특수반 응시 · 좌석 배치도 포함)','s1',stuRows(sp),sp.length,'특수학급 학생이 없습니다.')+
+    tbl(`🟤 분리고사 (${esc(sepRoomName())} 응시 · 좌석 배치도 포함)`,'warn',stuRows(sep),sep.length,'분리고사 학생이 없습니다. 학생의 ✏ 편집에서 ‘분리고사’를 고르면 여기에 나와요.')+
     tbl('⚫ 자퇴·전출 학생 (결번 처리)','muted',wdRows,wd.length,'자퇴·전출 처리된 학생이 없습니다.');
   const area=document.getElementById('nlArea');
   area.querySelectorAll('[data-sedit-g]').forEach(b=>b.onclick=()=>{ const g=b.dataset.seditG; const pr=b.dataset.seditK.split('-'); const stu=store[g].students.find(s=>String(s.반)===pr[0]&&String(s.번호)===pr[1]); if(stu)openStuEdit(g,stu); });
@@ -3907,7 +3921,7 @@ function exportSpecialCsv(fg){
   const head=['구분','학년','반','번호','학번','이름','성별'];
   const rows=[head.map(x=>`"${x}"`).join(',')];
   const push=(kind,g,o)=>rows.push([kind,gInfo(g).label,o.반,o.번호,stuId(g,o),o.이름,o.성별].map(x=>`"${(x??'')}"`).join(','));
-  fg.forEach(g=>store[g].students.forEach(s=>{ if(s.status==='위탁')push('위탁',g,s); else if(s.status==='특수')push('특수',g,s); }));
+  fg.forEach(g=>store[g].students.forEach(s=>{ if(s.status==='위탁')push('위탁',g,s); else if(s.status==='특수')push('특수',g,s); else if(s.status==='분리')push('분리고사',g,s); }));
   fg.forEach(g=>(store[g].withdrawn||[]).forEach(w=>push(wdReason(w),g,w)));
   download('﻿'+rows.join('\n'), `위탁_특수_자퇴_전출_명단.csv`);
 }
@@ -3941,7 +3955,7 @@ function drawClass(grs){
       const cols=P.groups.filter(gr=>!isWholeGroup(gr)&&(nlSem==='all'||semMatchG(g,P,gr,nlSem)));
       h+=commonLineHtml(g,nlSem);
       h+='<table class="list nlclasstbl"><thead><tr><th class="stkL1">학번</th><th class="stkL2 nlname">이름</th><th>성별</th>'+cols.map(gr=>`<th>${esc(shortGmP(P,gr))}</th>`).join('')+'<th class="stkR">편집</th></tr></thead><tbody>';
-      stus.forEach(s=>{ const stb=s.status==='위탁'?'<span class="stbadge wt">위탁</span>':s.status==='특수'?'<span class="stbadge sp">특수</span>':''; const hi=(nlHighlight===g+'|'+s.반+'|'+s.번호); h+=`<tr class="${hi?'nlhi':''}"><td class="stkL1">${stuId(g,s)}</td><td class="stkL2 nlname"><b>${esc(dispName(s))}</b>${stb}</td><td>${s.성별??''}</td>`;
+      stus.forEach(s=>{ const stb=s.status==='위탁'?'<span class="stbadge wt">위탁</span>':s.status==='특수'?'<span class="stbadge sp">특수</span>':s.status==='분리'?'<span class="stbadge sep">분리</span>':''; const hi=(nlHighlight===g+'|'+s.반+'|'+s.번호); h+=`<tr class="${hi?'nlhi':''}"><td class="stkL1">${stuId(g,s)}</td><td class="stkL2 nlname"><b>${esc(dispName(s))}</b>${stb}</td><td>${s.성별??''}</td>`;
         cols.forEach(gr=>{ const items=subjOfGroupP(P,s,gr);
           h+='<td class="grp">'+items.map(it=>`<span class="subchip">${esc(it.sub)}${it.div?divChip(it.div):''}</span>`).join('')+'</td>'; });
         h+=`<td class="stkR"><button class="btn nedit" data-g="${g}" data-rk="${s.반}-${s.번호}">✏ 편집</button></td></tr>`; });
@@ -4633,7 +4647,7 @@ function renderSeating(app){
        <label id="mvDirWrap" style="${moveCfg.method==='번호'?'display:none':''}">어느 쪽 <select id="mvDir" class="rsel"><option value="앞" ${moveCfg.dir==='앞'?'selected':''}>앞 번호부터</option><option value="뒤" ${moveCfg.dir==='뒤'?'selected':''}>뒤 번호부터</option></select></label>
      </div>
      <div class="sh" style="margin-top:6px"><h2>③ 시험실</h2></div>
-     <p class="note">반마다 그 반 교실을 시험실로 만들어요. 교실 이름을 누르면 좌석 배치도가 열려요. 특수학급 학생은 좌석표에 함께 나오고(‘특수학급에서 응시’ 표시), 위탁생은 빠져요.</p>
+     <p class="note">반마다 그 반 교실을 시험실로 만들어요. 교실 이름을 누르면 좌석 배치도가 열려요. 특수학급·분리고사 학생은 좌석표에 함께 나오고(‘특수학급에서 응시’·‘분리고사실에서 응시’ 표시), 위탁생은 빠져요.</p>
      <div class="exbar">
        <button type="button" class="btn primary" id="seedRoomBtn">${rooms.length?'반별 시험실 다시 만들기':'반별 시험실 만들기'}</button>
        <span class="spacer"></span>
@@ -4741,7 +4755,7 @@ function drawPrintPanel(){
     ${panel('count','반마다 본반·이동반으로 나눈 과목별 응시 인원이에요. 학년당 B4 가로 1장.',
       `${chipRow('ppClsGrade',csGrade,[['all','전체 학년']].concat(loadedGrades().map(g=>[g,gInfo(g).label])))}<span class="ppsep"></span>${pbtn('ppClsSubjPrint')}`,
       `<div id="ppClassSubjPreview" class="pppreview"></div>`)}
-    ${panel('sup',`교실마다 날짜·교시별 과목과 응시 인원이에요.${CFG.assistMin?` ${CFG.assistMin}명이 넘으면 ‘부감독’ 표시.`:' 부감독 기준 인원은 학교 설정에서 정해요.'} 맨 아래에 교시별 시험실 수(특수 교실 제외)·부감독 수. 날짜당 B4 가로 1장.`,
+    ${panel('sup',`교실마다 날짜·교시별 과목과 응시 인원이에요.${CFG.assistMin?` ${CFG.assistMin}명이 넘으면 ‘부감독’ 표시.`:' 부감독 기준 인원은 학교 설정에서 정해요.'} 맨 아래에 교시별 시험실 수(특수·분리고사 교실 제외)·부감독 수. 날짜당 B4 가로 1장.`,
       `${chipRow('ppSupDay',supDay,[['all','전체 날짜']].concat(Array.from({length:days},(_,d)=>[String(d),dayName(d)])))}<span class="ppsep"></span>${pbtn('ppSupPrint')}`,
       `<div id="ppSupPreview" class="pppreview"></div>`)}
     ${panel('dist','고칠 수 없는 보기 전용 파일 하나를 만들어요. 메신저로 보내면 담임은 반별 좌석표를, 교과는 과목별 명단·선택자 수·봉투 표지를 열어 볼 수 있어요.',
@@ -4850,7 +4864,7 @@ function roomSlotCounts(r,d,pr){ const slot=d*PPD()+pr;
   [[hi,r.home],[mi,r.partner]].forEach(pair=>{ const info=pair[0], g=pair[1]; if(!info)return;
     Object.keys(info.subjMap).forEach(s=>{ const c=info.subjMap[s].length; if(c>0){ parts.push({g,s,c}); tot+=c; } });
     (info.arr||[]).forEach(a=>{ if(a.exam) takers.push(a); }); });
-  const sp1=(tot===1 && takers.length===1 && takers[0].sp===true);  // 응시 1명 & 특수학급
+  const sp1=(tot===1 && takers.length===1 && takers[0].sp===true)?takers[0].spk:false;  // 응시 1명 & 특수학급·분리고사 → '특수'|'분리'
   return {parts,tot,sp1};
 }
 function roomCountTableHtml(r){
@@ -4902,6 +4916,10 @@ function classSubjCountTableHtml(g){
   const sp=(store[g].students||[]).filter(st=>st.status==='특수');
   if(sp.length){ const tds=cols.map((s,ci)=>`<td class="csv" data-c="${ci}">${cntRow(sp,s)||''}</td>`).join('');
     body+=`<tr class="csrow-sp csgrp"><td class="cscat">특수학급 응시</td>${tds}<td class="csn">${sp.length}</td></tr>`; }
+  // 분리고사 응시 행(분리고사 학생이 있을 때만)
+  const sepS=(store[g].students||[]).filter(st=>st.status==='분리');
+  if(sepS.length){ const tds=cols.map((s,ci)=>`<td class="csv" data-c="${ci}">${cntRow(sepS,s)||''}</td>`).join('');
+    body+=`<tr class="csrow-sp csgrp"><td class="cscat">분리고사 응시</td>${tds}<td class="csn">${sepS.length}</td></tr>`; }
   // 총 선택자 인원 행(학년 전체)
   const allStu=cls.reduce((a,c)=>a.concat(normStudents(g,c)),[]);
   const totTds=cols.map((s,ci)=>`<td class="csv" data-c="${ci}"><b>${cntRow(allStu,s)||''}</b></td>`).join('');
@@ -4937,10 +4955,10 @@ function printClassSubjCounts(){
 // ===== 감독 배정 참고표: 교실(반) × 요일·교시별 응시 인원 =====
 function supRoomList(){ return rooms.filter(r=>r.home).slice().sort(roomCmp); }
 // 특수학급 교실: 해당 학년들의 특수학급 학생 중 그 교시에 시험 보는 인원(과목별)
-function specialSlotInfo(grades,slot){
+function specialSlotInfo(grades,slot,status){ status=status||'특수';
   const map={}; let tot=0;
   grades.forEach(g=>{ if(!store[g]||!store[g].students)return;
-    store[g].students.filter(st=>st.status==='특수').forEach(st=>{ const sub=examSubjectInSlot(g,st,slot,seatSem,seatRound);
+    store[g].students.filter(st=>st.status===status).forEach(st=>{ const sub=examSubjectInSlot(g,st,slot,seatSem,seatRound);
       if(sub!=null){ const k=g+'|'+sub; if(!map[k])map[k]={g,s:sub,c:0}; map[k].c++; tot++; } }); });
   return {parts:Object.values(map).sort((a,b)=>subjRankLocal(a.s)-subjRankLocal(b.s)), tot};
 }
@@ -4971,7 +4989,7 @@ function supervisionTableHtml(dayList){
       const moveCell=!r.partner?'<span class="srmnone">—</span>':(mp.length?portion(mp,r.partner):(isSelfSlot(r.partner,slot)?'<span class="srmself">자습</span>':'<span class="srmzero">·</span>'));
       // 총원
       let totCell; if(n===0){ totCell='<span class="srmself">자습</span>'; }
-      else { totCell=`<b class="srmtotn">${n}</b>`; if(rc.sp1)totCell+=`<div class="srmsp">특수</div>`; else if(CFG.assistMin>0&&n>CFG.assistMin)totCell+=`<div class="srmasst">부감독</div>`; }
+      else { totCell=`<b class="srmtotn">${n}</b>`; if(rc.sp1)totCell+=`<div class="srmsp">${rc.sp1}</div>`; else if(CFG.assistMin>0&&n>CFG.assistMin)totCell+=`<div class="srmasst">부감독</div>`; }
       cells+=`<td class="srmc srmb srmpstart">${homeCell}</td><td class="srmc srmm">${moveCell}</td><td class="srmc srmt">${totCell}</td>`;
       pi++;
     }});
@@ -4991,8 +5009,19 @@ function supervisionTableHtml(dayList){
     if(!spTot) return;
     body+=`<tr class="srmsprow"><td class="srmroom"><div class="srmrname">${esc(lab)}</div><span class="srmpar">${grades.map(g=>g+'').join('·')}학년 특수학급</span></td>${cells}<td class="srmmax">${spTot}</td></tr>`;
   });
+  // 분리고사실 (학년 구분 없이 한 교실 — 이름은 학교 설정)
+  { const grades=stuGrades().filter(g=>store[g]&&store[g].students);
+    const sepTot=grades.reduce((a,g)=>a+store[g].students.filter(s=>s.status==='분리').length,0);
+    if(sepTot){ let cells='';
+      dayList.forEach(d=>{ for(let pr=0;pr<PPD();pr++){ const slot=d*PPD()+pr; const info=specialSlotInfo(grades,slot,'분리'); const n=info.tot;
+        const homeCell=info.parts.length?info.parts.map(x=>`<div class="srmsub"><span class="srmnm" style="color:${gTextOf(x.g)}">${esc(x.s)}</span><b class="srmn">${x.c}</b></div>`).join(''):'<span class="srmzero">·</span>';
+        const totCell=n===0?'<span class="srmself">자습</span>':`<b class="srmtotn">${n}</b>`;
+        cells+=`<td class="srmc srmb srmpstart">${homeCell}</td><td class="srmc srmm"><span class="srmnone">—</span></td><td class="srmc srmt">${totCell}</td>`;
+      }});
+      const gl=[...new Set(grades.filter(g=>store[g].students.some(s=>s.status==='분리')))].join('·');
+      body+=`<tr class="srmsprow"><td class="srmroom"><div class="srmrname">${esc(sepRoomName())}</div><span class="srmpar">${gl}학년 분리고사</span></td>${cells}<td class="srmmax">${sepTot}</td></tr>`; } }
   // 맨 아래 줄: 교시마다 응시하는 학생이 있는 시험실 수(특수학급 교실은 빼고) · 부감독이 필요한 시험실 수(감독 배정용)
-  let foot=`<tr class="srmtotrow"><td class="srmroom">시험실 수<span class="srmpar">특수 교실 제외</span></td>`;
+  let foot=`<tr class="srmtotrow"><td class="srmroom">시험실 수<span class="srmpar">특수·분리 교실 제외</span></td>`;
   for(let s=0;s<nper;s++) foot+=`<td class="srmc srmpstart srmrooms" colspan="3">${rTot[s]?`<b>${rTot[s]}</b>실`:'<span class="srmzero">·</span>'}</td>`;
   foot+=`<td class="srmmax" rowspan="2">${grandTot}</td></tr>`;
   const asOn=CFG.assistMin>0;
@@ -5060,7 +5089,7 @@ function buildDistributionHtml(){
   const grades=stuGrades().filter(g=>store[g]&&store[g].students);
   const subs=[]; grades.forEach(g=>gExamSubjects(g,seatSem,seatRound).forEach(s=>{ if(!subs.find(x=>x.g===g&&x.s===s))subs.push({g,s}); }));
   const amap=buildAssignMap();
-  const examRoomOf=(g,st)=>{ if(st.status==='특수') return specialRoomOf(g); const a=amap.get(st); return a?roomDefaultName(a.room):'미배정'; };
+  const examRoomOf=(g,st)=>{ if(isOutSt(st)) return outRoomOf(g,st); const a=amap.get(st); return a?roomDefaultName(a.room):'미배정'; };
   let subjOpts='', subjBlocks='';
   // 엑셀의 선택과목 분반(이동반) 라벨. 값이 없으면(공통·반배정으로 응시) '(공통)'
   // 분반: 원반 / A·B… / ''(선택만 표시, 분반 없음) / '(공통)'(공통·반별 지정 과목)
@@ -5074,7 +5103,7 @@ function buildDistributionHtml(){
     subjOpts+=`<option value="sb${i}">${gInfo(g).label} · ${esc(s)} (${studs.length}명)</option>`;
     const row=(o,withDiv)=>`<tr><td>${stuId(g,o.st)}</td><td class="dnm">${nameDual(o.st)}</td>`
       +(withDiv?`<td class="ddivcell">${divShort(o.div)}</td>`:'')
-      +`<td>${esc(examRoomOf(g,o.st))}</td><td>${o.st.status==='특수'?'특수학급':''}</td></tr>`;
+      +`<td>${esc(examRoomOf(g,o.st))}</td><td>${o.st.status==='특수'?'특수학급':o.st.status==='분리'?'분리고사':''}</td></tr>`;
     const tbl=(list,withDiv)=>`<table class="distlist"><thead><tr><th>학번</th><th>이름</th>${withDiv?'<th>분반</th>':''}<th>응시 학급</th><th>비고</th></tr></thead><tbody>${list.map(o=>row(o,withDiv)).join('')}</tbody></table>`;
     // 수업 분반(이동반)별 탭 — 분반이 2개 이상일 때만 탭을 만들고, 첫 탭은 항상 '전체'
     const byDiv={}; studs.forEach(o=>{ (byDiv[o.div]=byDiv[o.div]||[]).push(o); });
@@ -5117,9 +5146,10 @@ function buildDistributionHtml(){
   subs.forEach(it=>{ const g=it.g, s=it.s; const cfg=store[g].payload.commonCfg; const dstr=subjDateStr(g,s);
     const groups={};
     // 특수학급은 학년 전체가 한 교실로 모이므로 반별로 나누지 않고 학년당 1장만 만든다
-    let spN=0, spLoc='';
+    let spN=0, spLoc='', sepN=0;
     classesG(g).forEach(c=>normStudents(g,c).forEach(st=>{ if(!takesSubjectCfg(st,s,cfg,seatSem))return;
       if(st.status==='특수'){ spN++; spLoc=specialRoomOf(g); return; }
+      if(st.status==='분리'){ sepN++; return; }
       const a=amap.get(st); let loc,role;
       if(a){ loc=roomDefaultName(a.room); role=(a.room.home===g)?'본반':'이동반'; } else { loc='미배정'; role=''; }
       const key=c+'||'+loc+'||'+role; if(!groups[key])groups[key]={c,loc,role,n:0}; groups[key].n++;
@@ -5134,6 +5164,8 @@ function buildDistributionHtml(){
     }).join('');
     // 특수학급 표지: 그 과목을 선택한 특수학급 학생이 1명이라도 있으면 1장만, 시험지 여유분 바로 위에 고정
     if(spN>0) cards+=coverCard(`${gInfo(g).label}  특수학급`, /특수/.test(spLoc)?esc(spLoc):`${esc(spLoc)} (특수학급)`);
+    // 분리고사실 표지: 그 과목을 보는 분리고사 학생이 있으면 1장, 시험지 여유분 바로 위에
+    if(sepN>0) cards+=coverCard(`${gInfo(g).label}  분리고사`, /분리/.test(sepRoomName())?esc(sepRoomName()):`${esc(sepRoomName())} (분리고사)`);
     // 시험지 여유분 표지 (모든 과목 맨 아래 고정)
     const spare=`<div class="cover cover-spare"><table class="ctbl"><tr><td class="clbl">과목</td><td class="csubj">${esc(s)}</td></tr>`
       +`<tr><td class="clbl">시험일시</td><td>${dstr||'-'}</td></tr>`
@@ -5201,9 +5233,25 @@ function buildDistributionHtml(){
     +'var bp=q("#btnPrintRoom");if(bp)bp.addEventListener("click",function(){window.print();});})();';
   return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(ttl)+'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap"><style>'+css+shellCss+'</style></head><body>'+shell+'<scr'+'ipt type="application/json" id="ttData">'+JSON.stringify(distTTData()).replace(/</g,'\\u003c')+'</scr'+'ipt><scr'+'ipt>'+SCRIPT+'</scr'+'ipt><scr'+'ipt>('+distTTApp.toString()+')();</scr'+'ipt></body></html>';
 }
-function downloadDistribution(){ const html=buildDistributionHtml(); if(!html)return;
-  const blob=new Blob([html],{type:'text/html;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download=`${printBase()}_배포용.html`; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },600);
+// 저장 위치를 물어 저장(크롬·엣지) → {name} 저장함 / 'cancel' 선생님이 취소 / 'fallback' 묻기가 안 되는 곳 → 평소 내려받기로
+// 단추를 누른 그 순간에 불러야 함(사용자 동작이 있어야 창이 뜸). 아티팩트·막힌 창에서는 늘 'fallback'
+async function pickAndSave(name,blob,opt){
+  if(ART||typeof window.showSaveFilePicker!=='function') return 'fallback';
+  name=safeFileName(name); opt=opt||{};
+  let h;
+  try{ h=await window.showSaveFilePicker({suggestedName:name, id:opt.id||'examPlanner', startIn:'downloads',
+      types:opt.types||[{description:'웹 문서(HTML)', accept:{'text/html':['.html']}}]}); }
+  catch(e){ if(e&&e.name==='AbortError') return 'cancel'; return 'fallback'; }
+  try{ const w=await h.createWritable(); await w.write(blob); await w.close(); return {name:h.name||name}; }
+  catch(e){ return 'fallback'; }
+}
+async function downloadDistribution(){ const html=buildDistributionHtml(); if(!html)return;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'}), name=`${printBase()}_배포용.html`;
+  const r=await pickAndSave(name,blob,{id:'examDist'});
+  if(r==='cancel'){ toast('저장을 취소했어요.'); return; }
+  if(r&&r.name){ toast(`<b>${esc(r.name)}</b> 파일을 고른 곳에 저장했어요.`,4000); return; }
+  const ok=await saveBlob(name,blob);
+  if(ok&&!ART) toast(`<b>${esc(safeFileName(name))}</b> 파일을 내려받았어요. 브라우저의 다운로드 폴더에 있어요.`,4500);
 }
 function drawRooms(){
   const grid=document.getElementById('roomGrid'); if(!grid) return;
@@ -5320,10 +5368,10 @@ function roomSeatPlanSlot(r){
 function stuId(g,st){ const c=String(st.반), n=String(st.번호).padStart(2,'0'); if(CFG.idFormat==='4' && /^\d$/.test(c)) return `${g}${c}${n}`; return `${g}${c.padStart(2,'0')}${n}`; }
 function seatGridHtml(r,focusSub){
   const plan=roomSeatPlanSlot(r); const cols=plan.cols, rows=plan.rows;
-  const cell=(c)=>{ if(!c) return `<div class="seat empty"></div>`; const col=cssv(cvOf(c.g)); const tcol=gTextOf(c.g); const ex=c.exam; const sp=(c.st.status==='특수');
+  const cell=(c)=>{ if(!c) return `<div class="seat empty"></div>`; const col=cssv(cvOf(c.g)); const tcol=gTextOf(c.g); const ex=c.exam; const sp=isOutSt(c.st);
     const foc=(focusSub && c.exam && c.sub===focusSub);
-    const rl = sp ? '특수학급 응시' : (ex?esc(c.sub):'미응시');
-    return `<div class="seat${sp?' spseat':''}${foc?' focusseat':''}" style="border-top-color:${col};${ex||sp?'':'opacity:.55'}"><div class="sn">${stuId(c.g,c.st)}${sp?'<span class="spmark">특수</span>':''}</div><div class="snm" title="${esc(dispName(c.st))}">${esc(dispName(c.st))}</div><div class="sr" style="color:${sp?'var(--s1)':(ex?tcol:'var(--muted)')}">${gInfo(c.g).label} · ${rl}</div></div>`; };
+    const rl = sp ? outKind(c.st)+' 응시' : (ex?esc(c.sub):'미응시');
+    return `<div class="seat${sp?' spseat':''}${foc?' focusseat':''}" style="border-top-color:${col};${ex||sp?'':'opacity:.55'}"><div class="sn">${stuId(c.g,c.st)}${sp?`<span class="spmark${c.st.status==='분리'?' sepmark':''}">${outShort(c.st)}</span>`:''}</div><div class="snm" title="${esc(dispName(c.st))}">${esc(dispName(c.st))}</div><div class="sr" style="color:${sp?'var(--s1)':(ex?tcol:'var(--muted)')}">${gInfo(c.g).label} · ${rl}</div></div>`; };
   let g=`<div class="seatgrid" style="grid-template-columns:repeat(${cols},minmax(80px,1fr))">`;
   for(let c=0;c<cols;c++){ const grp=plan.colGroup[c]; const gg=grp==='본반'?r.home:r.partner; const col=gg?cssv(cvOf(gg)):'var(--muted)'; const tcol=gg?gTextOf(gg):'var(--muted)';
     g+=`<div class="ghead" style="background:color-mix(in srgb,${col} 20%,transparent);color:${tcol}">${grp||''}${gg?'·'+gInfo(gg).label:''}</div>`; }
@@ -5339,9 +5387,9 @@ function isSelfSlot(g,slot){ const t=ttGet(g,seatSem,seatRound); return !!(t&&(t
 const SUBJ_CELL_PAL=['#F7CEDF','#CBDAF2','#FBE0B8','#D9CBEE','#C9E7D8','#F3D0CB','#D8E4B8','#CDE7EE'];
 function gradeSlotInfo(g,students,slot){
   const sched=scheduledSubs(g,slot);
-  const arr=students.map(st=>{ const sub=examSubjectInSlot(g,st,slot,seatSem,seatRound); return {no:+st.번호, sub, exam:sub!=null, sp:st.status==='특수'}; });
+  const arr=students.map(st=>{ const sub=examSubjectInSlot(g,st,slot,seatSem,seatRound); return {no:+st.번호, sub, exam:sub!=null, sp:isOutSt(st), spk:outShort(st), spr:outKind(st)}; });
   const nos=arr.map(a=>a.no); const min=nos.length?Math.min(...nos):0, max=nos.length?Math.max(...nos):0;
-  const subjMap={}, subjSp={}; sched.forEach(s=>{subjMap[s]=[]; subjSp[s]=new Set();}); arr.forEach(a=>{ if(a.exam){ (subjMap[a.sub]=subjMap[a.sub]||[]).push(a.no); if(a.sp){ (subjSp[a.sub]=subjSp[a.sub]||new Set()).add(a.no); } } });
+  const subjMap={}, subjSp={}; sched.forEach(s=>{subjMap[s]=[]; subjSp[s]=new Map();}); arr.forEach(a=>{ if(a.exam){ (subjMap[a.sub]=subjMap[a.sub]||[]).push(a.no); if(a.sp){ (subjSp[a.sub]=subjSp[a.sub]||new Map()).set(a.no,a.spr); } } });
   const missNos=arr.filter(a=>!a.exam).map(a=>a.no);
   return {arr,nos,min,max,tot:arr.length,subjMap,subjSp,missNos,takersCount:arr.filter(a=>a.exam).length};
 }
@@ -5354,7 +5402,7 @@ function subjRankLocal(s){ const i=seatPriorityList().indexOf(nsub(s)); return i
 function omrCell(info,isSelf){
   if(isSelf)return '<div class="omrn">자습</div>';
   if(info.tot===0)return '<div class="omrn">-</div>';
-  const spTag=(s,T)=>(T.length===1 && info.subjSp && info.subjSp[s] && info.subjSp[s].has(T[0]))?'<span class="omrsp">(특수학급 응시)</span>':'';
+  const spTag=(s,T)=>(T.length===1 && info.subjSp && info.subjSp[s] && info.subjSp[s].has(T[0]))?`<span class="omrsp">(${info.subjSp[s].get(T[0])||'특수학급'} 응시)</span>`:'';
   const withT=Object.keys(info.subjMap).filter(s=>info.subjMap[s].length>0).sort((a,b)=>subjRankLocal(a)-subjRankLocal(b));
   if(withT.length===0)return '<div class="omrn">0명</div>';
   if(withT.length===1){ const s=withT[0], T=info.subjMap[s]; return `<div class="omrn">${T.length}명${spTag(s,T)}</div>`; }
@@ -5384,7 +5432,7 @@ function seatChartHtml(r,focusSub){
   else dateTxt=`${seatDay+1}일차`;
   // 좌석 셀
   const cell=(c)=>{ if(!c) return `<div class="srow"><div class="snamecell">-</div><div class="sstat">-</div></div>`;
-    const spNote=(c.st.status==='특수')?`<span class="snsp">(특수학급에서 응시)</span>`:'';
+    const spNote=isOutSt(c.st)?`<span class="snsp">(${outKind(c.st)}에서 응시)</span>`:'';
     const nm=`<span class="snum">${stuId(c.g,c.st)}</span><span class="snm2">${nameHtmlMaybe(c.st)}</span>${spNote}`; let txt,bg;
     if(!c.exam){ const slf=(c.role==='본반')?homeSelf:moveSelf; if(slf){ txt='자습'; bg='#E3ECF7'; } else { txt='미응시'; bg='#DEDEDE'; } }
     else { const multi=(c.role==='본반')?homeMulti:moveMulti; if(multi){ txt=esc(c.sub); bg=scMap[c.sub]||'#eee'; } else { txt='응시'; bg=(c.role==='본반')?'#FFF3B0':'#CFEBD8'; } }
@@ -5550,7 +5598,7 @@ function printRosterByClass(){
     classes.forEach(cls=>{ if(only&&only[1]!==cls) return;
       const stus=store[g].students.filter(s=>String(s.반)===cls).sort((a,b)=>(+a.번호)-(+b.번호)); if(!stus.length)return;
       const rows=stus.map(s=>{ const a=amap.get(s); const room=a?roomDefaultName(a.room):'—'; const role=a?a.role:'미배정';
-        const stb=s.status==='위탁'?'위탁(미응시)':s.status==='특수'?'특수반 응시':'';
+        const stb=s.status==='위탁'?'위탁(미응시)':s.status==='특수'?'특수반 응시':s.status==='분리'?'분리고사실 응시':'';
         const roleC=role==='이동'?'style="color:#c0392b;font-weight:700"':(role==='본반'?'style="color:#1a7a4c;font-weight:700"':'');
         return `<tr><td>${stuId(g,s)}</td><td>${esc(dispName(s))}</td><td>${s.성별||''}</td><td ${roleC}>${role}</td><td>${esc(room)}</td><td>${stb}</td></tr>`; }).join('');
       pages.push(`<div class="rosterpage rpclass"><div class="rhd"><b>${gInfo(g).label} ${cls}반</b> 시험실 배정표 <span>· 담임 확인용 · 총 ${stus.length}명 · (본반=자기 교실 응시 / 이동=상대 교실 이동)</span></div>
@@ -5684,24 +5732,25 @@ function drawSeatPanel(){
   document.getElementById('spPrint').onclick=()=>runPrint('', `${printBase()}_${roomDefaultName(r).replace(/\s+/g,'')}_${seatDay+1}일차${seatPeriod+1}교시_좌석표`);
 }
 
-function specialLists(){ const sp=[],wt=[]; stuGrades().forEach(g=>store[g].students.forEach(s=>{ if(s.status==='특수')sp.push({g,st:s}); else if(s.status==='위탁')wt.push({g,st:s}); })); return {sp,wt}; }
+function specialLists(){ const sp=[],wt=[],sep=[]; stuGrades().forEach(g=>store[g].students.forEach(s=>{ if(s.status==='특수')sp.push({g,st:s}); else if(s.status==='분리')sep.push({g,st:s}); else if(s.status==='위탁')wt.push({g,st:s}); })); return {sp,wt,sep}; }
 function updateSeatStat(){
-  const grs=stuGrades(); const asg=assignedObjs(); const {sp,wt}=specialLists();
+  const grs=stuGrades(); const asg=assignedObjs(); const {sp,wt,sep}=specialLists();
   const normalTotal=grs.reduce((a,g)=>a+store[g].students.filter(s=>s.status!=='위탁').length,0);
   const mixed=grs.some(g=>pairCfg[g]&&grs.includes(pairCfg[g])); const oddN=oddPending().length;
-  const st=document.getElementById('seatStat'); if(st) st.innerHTML=`시험실 <b>${rooms.length}</b>개${mixed?` · 옮길 학생 <b>${moveDesc()}</b>`:' · 학년 섞지 않음'}${oddN?` · <b style="color:var(--warn)">짝 없는 반 ${oddN}개 아직 안 정함</b>`:''} · 배정 <b>${asg.size}</b>/${normalTotal}명 · 특수학급 ${sp.length}명(좌석표에 포함) · 위탁 ${wt.length}명(제외)`;
+  const st=document.getElementById('seatStat'); if(st) st.innerHTML=`시험실 <b>${rooms.length}</b>개${mixed?` · 옮길 학생 <b>${moveDesc()}</b>`:' · 학년 섞지 않음'}${oddN?` · <b style="color:var(--warn)">짝 없는 반 ${oddN}개 아직 안 정함</b>`:''} · 배정 <b>${asg.size}</b>/${normalTotal}명 · 특수학급 ${sp.length}명(좌석표에 포함)${sep.length?` · 분리고사 ${sep.length}명(좌석표에 포함)`:''} · 위탁 ${wt.length}명(제외)`;
   let un=''; grs.forEach(g=>{ const unst=store[g].students.filter(s=>s.status!=='위탁'&&!asg.has(s)); if(unst.length) un+=`<span style="margin-right:12px">${gradeChipFor(g)}미배정 <b style="color:var(--crit)">${unst.length}</b>명</span>`; });
   const el=document.getElementById('seatUnasg'); if(el) el.innerHTML=!rooms.length?'':(un?('⚠ 시험실이 없는 학생 — '+un+' <span class="note" style="margin:0">(지운 시험실이 있으면 <b>빠진 시험실 되살리기</b>를 누르세요)</span>'):`<span class="ktok">${ktImg('well-done')}모든 학생이 시험실에 배정됐어요</span>`);
   const spEl=document.getElementById('seatSpecial');
   if(spEl){ const box=(title,arr,cl)=>arr.length?`<div style="margin-top:10px"><b style="font-size:13px;color:var(--${cl})">${title} ${arr.length}명</b><div style="margin-top:5px">`+arr.map(({g,st})=>`<span class="subchip">${gradeChipFor(g)}${st.반}반 ${st.번호}번 ${esc(dispName(st))}</span>`).join('')+`</div></div>`:'';
-    spEl.innerHTML=box('특수학급 학생 (특수학급에서 응시 · 좌석표에는 표시)',sp,'s1')+box('위탁생 (시험 미응시 · 좌석에서 제외)',wt,'crit'); }
+    spEl.innerHTML=box('특수학급 학생 (특수학급에서 응시 · 좌석표에는 표시)',sp,'s1')+box(`분리고사 학생 (${esc(sepRoomName())}에서 응시 · 좌석표에는 표시)`,sep,'warn')+box('위탁생 (시험 미응시 · 좌석에서 제외)',wt,'crit'); }
 }
 function exportSeatCsv(){
   const head=['시험실','반','정원','구분','학년','본반','번호','이름','성별'];
   const rows=[head.map(x=>`"${x}"`).join(',')];
   rooms.forEach(r=>{ roomStudentsG(r).forEach(({g,st,role})=>{ rows.push([roomDefaultName(r),r.cls+'반',r.cap,role,gInfo(g).label,st.반+'반',st.번호,st.이름,st.성별].map(x=>`"${(x??'')}"`).join(',')); }); });
-  const {sp,wt}=specialLists();
+  const {sp,wt,sep}=specialLists();
   sp.forEach(({g,st})=>rows.push(['특수반','','','특수',gInfo(g).label,st.반+'반',st.번호,st.이름,st.성별].map(x=>`"${(x??'')}"`).join(',')));
+  sep.forEach(({g,st})=>rows.push([sepRoomName(),'','','분리고사',gInfo(g).label,st.반+'반',st.번호,st.이름,st.성별].map(x=>`"${(x??'')}"`).join(',')));
   wt.forEach(({g,st})=>rows.push(['미응시(위탁)','','','위탁',gInfo(g).label,st.반+'반',st.번호,st.이름,st.성별].map(x=>`"${(x??'')}"`).join(',')));
   download('﻿'+rows.join('\n'), `이동반_시험실_배정표.csv`);
 }
@@ -5792,6 +5841,7 @@ function renderSettings(app){
       <div class="field"><div class="fl">특수학급 교실<small>특수학급 학생이 시험 보는 곳</small></div><div class="fc">
         ${CFG.specialRooms.map((r,i)=>`<div class="roomrow"><input type="text" value="${esc(r.name)}" data-spname="${i}" aria-label="교실 이름">${GRADES.map(x=>`<label class="gchk"><input type="checkbox" data-spg="${i}|${x.id}" ${r.grades.includes(x.id)?'checked':''}>${x.label}</label>`).join('')}${CFG.specialRooms.length>1?`<button type="button" class="btn sm" data-spdel="${i}">빼기</button>`:''}</div>`).join('')}
         <div class="row"><button type="button" class="btn sm" id="spAdd">＋ 교실 추가</button><span class="hint">예: 특수1(1학년), 특수2(2·3학년)</span></div></div></div>
+      <div class="field"><div class="fl">분리고사실<small>분리고사 학생이 시험 보는 곳</small></div><div class="fc"><div class="row"><input type="text" id="cfSepRoom" value="${esc(CFG.sepRoom)}" aria-label="분리고사실 이름" style="width:180px"></div><div class="hint">학생은 명렬표에서 ✏ 편집 → ‘분리고사’로 정해요(비고 칸에 ‘분리고사’라고 적어 올려도 돼요). 좌석표에는 자기 자리로 나오고, 분철 봉투에는 여유분 앞에 이 교실 표지가 붙어요.</div></div></div>
       <div class="field"><div class="fl">부감독 표시<small>감독 배정 참고표</small></div><div class="fc"><div class="row">응시 인원이 <input type="number" id="cfAssist" min="0" value="${CFG.assistMin}" style="width:76px"> 명을 넘는 교실에 ‘부감독’ 표시</div><div class="hint">0이면 표시하지 않아요.</div></div></div>
       <div class="field"><div class="fl">좌석표 양옆 글자<small>화면용 좌석 배치도</small></div><div class="fc"><div class="row">왼쪽 <input type="text" id="cfLeft" value="${esc(CFG.seatLeft)}" style="width:130px"> 오른쪽 <input type="text" id="cfRight" value="${esc(CFG.seatRight)}" style="width:130px"></div><div class="hint">비우면 표시하지 않아요. 예: 출입구 / 창가</div></div></div>
       <div class="field"><div class="fl">먼저 앉힐 과목<small>한 교시에 여러 과목이 섞일 때</small></div><div class="fc"><input type="text" id="cfPrio" value="${esc(CFG.seatPriority.join(', '))}" placeholder="예: 중국어, 일본어" style="max-width:420px"><div class="hint">적은 순서대로 과목끼리 묶어 앉히고, 나머지는 과목 순서대로예요. ${Object.keys(CFG.seatColors).length?'':'좌석표 칸 색도 이 순서를 따라요.'}</div>${Object.keys(CFG.seatColors).length?`<div class="hint">좌석표 칸 색을 과목마다 정해 두었어요(이전 버전 규칙): ${Object.keys(CFG.seatColors).map(k=>`<span style="display:inline-block;padding:0 6px;border-radius:4px;background:${CFG.seatColors[k]};color:#222">${esc(k)}</span>`).join(' ')} <button type="button" class="btn sm" id="cfSeatColorsReset">순서대로 색 쓰기</button></div>`:''}</div></div>
@@ -5860,6 +5910,7 @@ function wireSettings(app){
     cfgChanged({rerender:true}); });
   document.querySelectorAll('[data-spdel]').forEach(b=>b.onclick=()=>{ CFG.specialRooms.splice(+b.dataset.spdel,1); cfgChanged({rerender:true}); });
   $('spAdd').onclick=()=>{ CFG.specialRooms.push({name:'특수'+(CFG.specialRooms.length+1),grades:[]}); cfgChanged({rerender:true}); };
+  $('cfSepRoom').onchange=e=>{ CFG.sepRoom=e.target.value.trim()||'분리고사실'; e.target.value=CFG.sepRoom; cfgChanged(); };
   $('cfAssist').onchange=e=>{ CFG.assistMin=Math.max(0,parseInt(e.target.value)||0); cfgChanged(); };
   $('cfLeft').onchange=e=>{ CFG.seatLeft=e.target.value.trim(); cfgChanged(); };
   $('cfRight').onchange=e=>{ CFG.seatRight=e.target.value.trim(); cfgChanged(); };
@@ -6044,9 +6095,10 @@ document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&(e.key==='s'
 window.addEventListener('beforeunload',e=>{ if(anyLoaded()&&dirty&&!GIDS.every(g=>!store[g]||store[g].isDemo)){ e.preventDefault(); e.returnValue=''; } });
 
 // 꼬리말: 왼쪽 학교명 / 오른쪽 버전·수정일 (버전을 누르면 변경 내역)
-const APP_VERSION='v2.45', APP_UPDATED='2026-11-25';
+const APP_VERSION='v2.46', APP_UPDATED='2026-12-09';
 // 변경 내역 — 업데이트할 때마다 맨 위에 새 항목을 추가하고 APP_VERSION·APP_UPDATED를 함께 고칠 것
 const APP_CHANGELOG=[
+  { v:'v2.46', d:'2026-12-09', items:['[인쇄] OMR 봉투 작성 안내의 재적 인원을 ‘특수학급·분리고사실 포함’으로, 응시 인원 1명일 때도 봉투를 쓰는 경우를 ‘특수학급·분리고사실에서 시험을 보는 경우’로 고쳤습니다. 학교 설정에 예전 기본 문구가 그대로 있으면 새 문구로 바뀌고, 직접 고친 문구는 그대로 둡니다.','[분리고사] 학생마다 ‘분리고사’(분리고사실에서 응시)를 정할 수 있습니다. 명렬표에서 ✏ 편집 → 시험 응시 상태 ‘분리고사’를 고르거나, 비고 칸에 ‘분리고사’라고 적어 올리면 돼요. 분리고사실 이름은 학교 설정 › 시험실·감독에서 바꿔요.','[좌석표] 분리고사 학생도 특수학급 학생처럼 자기 자리에 나오고 ‘분리’ 표시와 ‘분리고사실에서 응시’가 붙습니다. 담임용 명단·교과용 명단·응시 인원표·감독 참고표(분리고사실 줄)·학생 확인(QR) 자료에도 나와요.','[배포용] 분철 봉투 표지: 그 과목을 보는 분리고사 학생이 있으면 시험지 여유분 표지 바로 앞에 분리고사실 응시 봉투 표지가 1장 붙습니다.','[배포용] 「배포용 파일 저장」을 누르면 크롬·엣지에서는 저장할 곳을 물어요(지난번 고른 폴더를 기억). 묻지 못하는 브라우저에서는 예전처럼 다운로드 폴더에 받아요.']},
   { v:'v2.45', d:'2026-11-25', items:['[새 버전] 받아 둔 파일을 인터넷이 되는 컴퓨터에서 열면, 새 버전이 있을 때 버튼을 누르지 않아도 최신 버전으로 바로 열려요(학교 설정은 그대로). 파일을 연 뒤 바로 다른 것을 누르거나 자료를 올린 뒤라면 하던 일을 지키려고 알림 줄만 띄워요. 맨 위 줄에서 이 파일도 새 버전으로 받거나 자동 업데이트를 끌 수 있어요.']},
   { v:'v2.44', d:'2026-11-24', items:['[인쇄·배포] 감독 참고표가 날짜마다 B4 가로 한 장을 꽉 채웁니다. 인쇄와 같은 글꼴·크기로 미리 재서, 자리가 남으면 줄 높이를 늘려 표가 쪽 아래까지 내려오고, 교실·교시가 많으면 꼭 필요한 만큼만 줄여 한 장에 넣습니다(예전에는 실제보다 크게 재서 글자가 작아지고 아래가 30% 가까이 비었음).']},
   { v:'v2.43', d:'2026-11-05', items:['[인쇄·배포] 감독 참고표: 맨 아래 ‘시험실 수’에서 특수학급 교실을 뺐습니다(정감독 인원 그대로). 그 아래에 ‘부감독 수’ 줄을 더해, 교시마다 학교 설정의 기준 인원을 넘는 교실(‘부감독’ 표시가 붙은 교실)이 몇 개인지 셉니다.','[인쇄] 감독 참고표가 날짜마다 B4 가로 한 장에 꼭 들어가게, 표의 높이뿐 아니라 너비도 재서 넘치면 줄여 뽑습니다(교실이 많은 학교도 두 장으로 넘어가거나 오른쪽이 잘리지 않음).']},
@@ -6839,7 +6891,7 @@ function studentExamTT(g,st,sem,round,amap){
   const tt=ttGet(g,sem,round); const days=slotDays(sem,round), ppd=PPD(); const t=[];
   for(let slot=0; slot<days*ppd; slot++){ const sub=examSubjectInSlot(g,st,slot,sem,round);
     t.push(sub?sub:((tt&&(tt.self||[]).includes(slot))?'(자습)':'')); }
-  let room=''; if(st.status==='특수') room=specialRoomOf(g); else { const a=amap&&amap.get(st); if(a) room=roomDefaultName(a.room); }
+  let room=''; if(isOutSt(st)) room=outRoomOf(g,st); else { const a=amap&&amap.get(st); if(a) room=roomDefaultName(a.room); }
   return {room, t}; }
 function koName(st){ return String((st&&(st.이름_ko||st.이름))||''); }
 
@@ -6850,7 +6902,7 @@ function checkClasses(sem,round){
     const studs=store[g].students.filter(s=>String(s.반)===String(c)&&s.status!=='위탁').sort((a,b)=>(+a.번호)-(+b.번호));
     if(!studs.length) return;
     out.push({key:`${g}-${c}`, grade:g, cls:String(c), label:`${gInfo(g).label} ${c}반`,
-      students:studs.map(st=>{ const x=studentExamTT(g,st,sem,round,amap); const o={no:+st.번호, id:stuId(g,st), name:koName(st), room:x.room, note:st.status==='특수'?'특수학급에서 응시':'', t:x.t}; return o; })});
+      students:studs.map(st=>{ const x=studentExamTT(g,st,sem,round,amap); const o={no:+st.번호, id:stuId(g,st), name:koName(st), room:x.room, note:isOutSt(st)?outKind(st)+'에서 응시':'', t:x.t}; return o; })});
   }); });
   return out; }
 function strHash(s){ let h=5381; for(let i=0;i<s.length;i++){ h=((h<<5)+h+s.charCodeAt(i))|0; } return (h>>>0).toString(36); }
